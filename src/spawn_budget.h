@@ -16,8 +16,9 @@
 // UCrMassBuildingSpawnerSubsystem overrides Initialize, so each registers its
 // own PrePhysics callback and each gets the whole slice.
 
-// Look up the CDO and record the engine's own values. Idempotent; returns false
-// until the CDO is reachable.
+// Look up the CDO and record the engine's own value. Idempotent; returns false
+// until the CDO is reachable, and for good when the loader has no row for the
+// slice member on this game build (the feature is off).
 bool EnsureBudgetCaptured();
 
 // Write the spawn time slice, in seconds. No-op when the CDO is not captured or
@@ -30,11 +31,3 @@ void RestoreBudgetDefaults();
 bool   IsBudgetCaptured();
 double GetSpawnSliceSeconds();        // live CDO value
 double GetDefaultSpawnSliceSeconds(); // what the engine shipped with
-
-// Read-only. The game ships 5.0 s here against stock Unreal's 0.5, which is
-// worth seeing when diagnosing a slow load -- but it only affects spawns that
-// return Failed, which this spawner should not produce (it sets
-// SpawnCollisionHandlingOverride = AlwaysSpawn), and
-// UMassRepresentationSubsystem::Initialize caches it per world anyway.
-// Reported, never written.
-float GetRetrySeconds();

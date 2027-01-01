@@ -1,6 +1,8 @@
 #include "spawn_gate.h"
 #include "plugin_helpers.h"
+#include "loading_fields.h"
 #include <plugin_interface.h>
+#include "plugin_map.h"
 #include <cstdio>
 #include <cstring>
 
@@ -39,13 +41,16 @@
 // leaves the time slice as the only throttle -- which is the mechanism the
 // engine was written around, and which still bounds the per-frame work.
 //
-// The pattern was verified to match exactly once in both shipping binaries,
-// and the function is byte-identical between them apart from RIP
-// displacements: StarRuptureGameSteam-Win64-Shipping.exe (client) and
-// StarRuptureServerEOS-Win64-Shipping.exe (dedicated server).
+// The pattern matched exactly once in both shipping binaries of the game build
+// it was written on (client and dedicated server), and the function was
+// byte-identical between them apart from RIP displacements. It matches no
+// current game build, so the loader's version object map is the way to find the
+// site: the row for this key, when the loader has one, is read before the
+// pattern. With neither, the spawn gate feature is off and the game's own
+// per-frame cap stays in force.
 // ---------------------------------------------------------------------------
 
-static constexpr const char* kHookName = "UCrMassBuildingSpawnerSubsystem::SpawnActor (per-frame gate)";
+static const char* const kHookName = kSpawnGateKey;
 
 static constexpr const char* kSpawnGatePattern =
     "48 8B 05 ?? ?? ?? ?? 4D 8B F8 4C 8B E2 48 8B E9 48 39 81 F0 00 00 00 75 07 B0 05";
@@ -77,14 +82,13 @@ void ResolveSpawnGate(IPluginSelf* self, IPluginHookScanner* scanner)
     // back. IN_FUNCTION checks what actually matters for a byte patch -- that
     // the address has unwind info, so it is inside real compiled code rather
     // than in a data blob that happened to hold these bytes.
-    PluginScanRequest req = PLUGIN_SCAN_REQUEST_INIT;
-    req.hookName = kHookName;
-    req.pattern  = kSpawnGatePattern;
-    req.kind     = PLUGIN_SCAN_IN_FUNCTION;
-
-    const uintptr_t match = scanner->Resolve(self, &req);
+    // The version object map's row for this site comes first and the pattern is
+    // the fallback. A miss only turns the spawn-gate feature off: the plugin
+    // still loads and the game's own per-frame cap stays in force.
+    const uintptr_t match = PluginMap::Site(scanner, self, kHookName, kSpawnGatePattern,
+                                            PLUGIN_SCAN_IN_FUNCTION, PLUGIN_SCAN_FLAG_OPTIONAL, 0);
     if (!match)
-        return; // Resolve recorded the miss; the loader refuses the plugin.
+        return; // the miss is recorded against the spawn-gate feature
 
     // The pattern already pins these two bytes, so a mismatch here means the
     // offset arithmetic is wrong rather than the game having changed. Say so

@@ -2,10 +2,12 @@
 #include "loading_apply.h"
 #include "loading_config.h"
 #include "loading_console.h"
+#include "loading_fields.h"
 #include "plugin_helpers.h"
 #include "spawn_budget.h"
 #include "spawn_gate.h"
 #include "Engine_classes.hpp"
+#include "plugin_map.h"
 #include <cstring>
 
 // Global plugin self pointer -- stable for the plugin's lifetime. Set in
@@ -29,8 +31,10 @@ static PluginInfo s_pluginInfo = {
 	MODLOADER_BUILD_TAG,
 	"AlienX",
 	"Removes the one-building-per-frame cap on Mass actor spawning so bases stop trickling in after a load.",
-	PLUGIN_INTERFACE_VERSION,
-	PLUGIN_TARGET_THIS
+	BETTERLOADING_INTERFACE_VERSION,
+	PLUGIN_TARGET_THIS,
+	PLUGIN_GAME_BUILT_CL,
+	PLUGIN_MAP_MIGRATED
 };
 
 // The CDO is not necessarily reachable when PluginInit runs, so the budget half
@@ -74,11 +78,16 @@ extern "C" {
 	__declspec(dllexport) void OnPluginLoadHooks(IPluginSelf* self, IPluginHookScanner* scanner)
 	{
 		g_self = self;
+		ResolveLoadingFields(self, scanner);
 		ResolveSpawnGate(self, scanner);
 	}
 
 	__declspec(dllexport) bool PluginInit(IPluginSelf* self)
 	{
+		// First, before any early return: off its game build the loader refuses a
+		// plugin whose PluginInit did not take the SDK globals.
+		PluginSdkRuntime::Init(self->hooks);
+
 		g_self = self;
 
 		LOG_INFO("BetterLoading initialising...");

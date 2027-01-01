@@ -59,4 +59,32 @@
     </ClCompile>
   </ItemDefinitionGroup>
 
+  <!-- ============================================================
+       PLUGIN_GAME_BUILT_CL
+       The game build (CL) the Game SDK this plugin compiles against was
+       generated from. plugin_interface.h stores it in
+       PluginInfo::gameBuiltCL, and the loader needs it for a plugin that
+       sets PLUGIN_MAP_MIGRATED. PluginGameBuild.props (Plugin SDK) reads it
+       from the Game SDK's build_cl.txt; a build can pass
+       /p:PluginGameBuiltCL=<CL> to override it.
+       ============================================================ -->
+  <Import Project="$(PluginSDKInclude)\..\PluginGameBuild.props"
+          Condition="Exists('$(PluginSDKInclude)\..\PluginGameBuild.props')" />
+
+  <!-- PLUGIN_DEV_ROW_FALLBACK: dev builds (a build tag with "-dev.") carry
+       compiled rows for the version map lookup to fall back on. Release and
+       Strict builds never define it. -->
+  <ItemDefinitionGroup Condition="$(ModLoaderBuildTag.Contains('-dev.'))">
+    <ClCompile>
+      <PreprocessorDefinitions>PLUGIN_DEV_ROW_FALLBACK;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+
+  <!-- Rule 3: a plugin never reads a game-class member directly (Plugin SDK tools\Rule3Check.targets).
+       Reports until the plugin sets PLUGIN_MAP_MIGRATED, then fails the build. -->
+  <PropertyGroup>
+    <Rule3Plugin>BetterLoading</Rule3Plugin>
+  </PropertyGroup>
+  <Import Project="$(PluginSDKInclude)\..\tools\Rule3Check.targets" Condition="Exists('$(PluginSDKInclude)\..\tools\Rule3Check.targets')" />
+
 </Project>

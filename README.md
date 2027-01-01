@@ -117,13 +117,13 @@ betterloading rails default        # back to the plugin's 4x
 ```
 
 `status` prints the resolved gate address, whether the patch is applied, the live vs. shipped spawn slice, the
-live vs. shipped rail/belt budget, and the game's failed-spawn retry interval (reported only — see below).
+live vs. shipped rail/belt budget. A line reads "not available on this game build" when the loader has no row
+for that part (see *Game values* below).
 
 **The rail numbers are worth reading the first time you run this.** Nobody has seen the shipped values for
 `TimeBudgetForSpawningSplineMeshComponentsPerFrame` yet — they are read off the CDO and written to
 `modloader.log` at INFO on the first capture. That log line is what tells us whether 4x is sensible or wildly
-off, and whether the `Start`/`End` ramp fields need touching too. They are currently left alone because the
-reading of them as a ramp is unverified.
+off. The `Start`/`End` ramp fields are left alone: reading them as a ramp is unverified.
 
 ## If it misbehaves
 
@@ -145,11 +145,10 @@ two together are a dial between "slow and smooth" and "fast and choppy".
 
 ### What the plugin deliberately does not touch
 
-`DesiredActorFailedSpawningRetryTimeInterval` ships at 5.0 s against stock Unreal's 0.5. It is reported by
-`status` because it is worth seeing while diagnosing, but never written: it only affects spawns that return
-`Failed`, which this spawner should not produce (it sets `SpawnCollisionHandlingOverride = AlwaysSpawn`), and
-`UMassRepresentationSubsystem::Initialize` caches it per world anyway, so writing it mid-session would do
-nothing until the next load.
+`DesiredActorFailedSpawningRetryTimeInterval` ships at 5.0 s against stock Unreal's 0.5. The plugin neither reads
+nor writes it: it only affects spawns that return `Failed`, which this spawner should not produce (it sets
+`SpawnCollisionHandlingOverride = AlwaysSpawn`), and `UMassRepresentationSubsystem::Initialize` caches it per
+world anyway, so writing it mid-session would do nothing until the next load.
 
 ## Compatibility
 
@@ -159,16 +158,30 @@ byte-identical between them apart from RIP displacements:
 - `StarRuptureGameSteam-Win64-Shipping.exe` (client)
 - `StarRuptureServerEOS-Win64-Shipping.exe` (dedicated server)
 
-The scan runs in `OnPluginLoadHooks`, so if a game update moves the function the loader refuses the plugin and
-tells you why in the hook-failure window (or `hookfailures` in the console) rather than patching a byte it
-cannot identify. The resolve also re-checks that the two bytes at the patch site really are `75 07` before
+The scan runs in `OnPluginLoadHooks`. If the pattern finds nothing, the plugin stays loaded and only the cap
+removal is off, so the game's own one-per-frame cap stays in force rather than patching a byte it cannot
+identify. (The pattern currently matches none of the game builds checked, so on those builds the cap removal
+is off unless the loader's version object map has a row for the site.) The resolve also re-checks that the two bytes at the patch site really are `75 07` before
 recording the address.
+
+## Game values
+
+The game values this plugin needs come from the ModLoader's version object map (the "version map"), looked up
+for the game build that is running, not from numbers built into the DLL. It needs plugin interface **73**
+(ModLoader v1.23.0 or newer). Every value is optional: if the version map has no row for your game build, only
+the part that needs it turns off and the plugin stays loaded.
+
+| Part | Needs | Off when missing |
+|---|---|---|
+| Spawn time slice | `UMassSimulationSettings::DesiredActorSpawningTimeSlicePerTick` | slice stays the game's |
+| Rail and belt budget | `UCrSplineBasedBuildingsSpawnerSubsystemSettings::TimeBudgetForSpawningSplineMeshComponentsPerFrame` and `::MaxTimeBudgetForSpawningSplineMeshComponents` | budget stays the game's |
+| Cap removal | the `SpawnActor (per-frame gate)` site | the game's one-per-frame cap stays |
 
 ## Requirements
 
 - Visual Studio 2022 (MSVC v143, C++20)
 - [StarRupture-Game-SDK](https://github.com/AlienXAXS/StarRupture-Game-SDK)
-- [StarRupture-Plugin-SDK](https://github.com/AlienXAXS/StarRupture-Plugin-SDK) (interface v63)
+- [StarRupture-Plugin-SDK](https://github.com/AlienXAXS/StarRupture-Plugin-SDK) (interface v73)
 - StarRupture with ModLoader installed
 
 Both SDKs are consumed from **sibling checkouts**:

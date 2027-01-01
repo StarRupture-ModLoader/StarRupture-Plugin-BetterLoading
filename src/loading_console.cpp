@@ -5,6 +5,7 @@
 #include "spawn_gate.h"
 #include "spline_budget.h"
 #include "plugin_helpers.h"
+#include "loading_fields.h"
 #include <plugin_interface.h>
 #include <cstdlib>
 #include <cstring>
@@ -41,6 +42,11 @@ static void PrintStatus(IPluginConsole* console, PluginConsoleSink sink)
                         IsSpawnGatePatched() ? "removed" : "in force",
                         static_cast<unsigned long long>(gate));
     }
+    else if (!SpawnGateAvailable())
+    {
+        console->Write(sink, PluginConsoleLineKind::Output,
+                       "  per-frame cap      : not available on this game build (in force)");
+    }
     else
     {
         console->Write(sink, PluginConsoleLineKind::Error,
@@ -53,9 +59,11 @@ static void PrintStatus(IPluginConsole* console, PluginConsoleSink sink)
                         "  spawn time slice   : %.2f ms  (game ships %.2f ms)",
                         GetSpawnSliceSeconds() * 1000.0,
                         GetDefaultSpawnSliceSeconds() * 1000.0);
-        console->Printf(sink, PluginConsoleLineKind::Output,
-                        "  failed-spawn retry : %.2f s   (game value, not changed)",
-                        GetRetrySeconds());
+    }
+    else if (!SpawnSliceAvailable())
+    {
+        console->Write(sink, PluginConsoleLineKind::Output,
+                       "  spawn time slice   : not available on this game build");
     }
     else
     {
@@ -74,11 +82,14 @@ static void PrintStatus(IPluginConsole* console, PluginConsoleSink sink)
                         GetDefaultSplinePerFrameBudget(),
                         GetEffectiveRailMultiplier());
         console->Printf(sink, PluginConsoleLineKind::Output,
-                        "  rail/belt max      : %.6f  (game ships %.6f), ramp %.4f -> %.4f s",
+                        "  rail/belt max      : %.6f  (game ships %.6f)",
                         GetSplineMaxBudget(),
-                        GetDefaultSplineMaxBudget(),
-                        GetSplineRampStartSeconds(),
-                        GetSplineRampEndSeconds());
+                        GetDefaultSplineMaxBudget());
+    }
+    else if (!SplineBudgetAvailable())
+    {
+        console->Write(sink, PluginConsoleLineKind::Output,
+                       "  rail/belt budget   : not available on this game build");
     }
     else
     {
