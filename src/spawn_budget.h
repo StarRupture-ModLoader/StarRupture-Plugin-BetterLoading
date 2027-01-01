@@ -2,8 +2,6 @@
 
 // UMassSimulationSettings CDO -- the spawn time slice.
 //
-// Removing the per-frame cap in spawn_gate only converts into throughput as far
-// as the engine's own wall-clock budget allows, so the two belong together:
 // UMassActorSpawnerSubsystem::OnPrePhysicsPhaseStarted reads
 // DesiredActorSpawningTimeSlicePerTick straight off this CDO every frame and
 // passes it to ProcessPendingSpawningRequest. Writing the field therefore takes

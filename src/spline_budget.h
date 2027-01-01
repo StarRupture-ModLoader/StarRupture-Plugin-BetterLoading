@@ -5,7 +5,7 @@
 // Spline-based buildings (drone rails and anything else built along a spline)
 // do NOT come through UMassSimulationSettings::DesiredActorSpawningTimeSlicePerTick.
 // They have their own developer settings with their own per-frame budget, which
-// is why removing the Mass per-frame cap and raising the Mass slice does nothing
+// is why raising the Mass slice does nothing
 // for them, and why rails are the last thing to finish appearing after a load.
 //
 //   TimeBudgetForSpawningSplineMeshComponentsPerFrame

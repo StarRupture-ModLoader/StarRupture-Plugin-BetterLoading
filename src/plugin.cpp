@@ -5,7 +5,6 @@
 #include "loading_fields.h"
 #include "plugin_helpers.h"
 #include "spawn_budget.h"
-#include "spawn_gate.h"
 #include "Engine_classes.hpp"
 #include "plugin_map.h"
 #include <cstring>
@@ -30,7 +29,7 @@ static PluginInfo s_pluginInfo = {
 	"BetterLoading",
 	MODLOADER_BUILD_TAG,
 	"AlienX",
-	"Removes the one-building-per-frame cap on Mass actor spawning so bases stop trickling in after a load.",
+	"Raises the building spawn time slice and the rail and belt budget so bases stop trickling in after a load.",
 	BETTERLOADING_INTERFACE_VERSION,
 	PLUGIN_TARGET_THIS,
 	PLUGIN_GAME_BUILT_CL,
@@ -79,7 +78,6 @@ extern "C" {
 	{
 		g_self = self;
 		ResolveLoadingFields(self, scanner);
-		ResolveSpawnGate(self, scanner);
 	}
 
 	__declspec(dllexport) bool PluginInit(IPluginSelf* self)
@@ -114,8 +112,7 @@ extern "C" {
 
 		RegisterLoadingConsoleCommand(self);
 
-		// The gate patch needs nothing from the engine and lands right now; the
-		// CDO budget is picked up here if the engine is already up (hot reload)
+		// The CDO budget is picked up here if the engine is already up (hot reload)
 		// and otherwise on the first of OnEngineInit / OnWorldBeginPlay.
 		ApplyStateFromConfig();
 

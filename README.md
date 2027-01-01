@@ -7,56 +7,27 @@ trickling in one building at a time after a level load.
 
 ## The problem
 
-Load a save with a large base and the buildings around you pop in over tens of seconds, a couple per second,
-long after the loading screen has gone. It looks like the save is still being read. It isn't — the save JSON is
-fully decompressed and parsed before the world is even handed over.
+Load a save with a large base and the buildings around you pop in over tens of seconds, long after the loading
+screen has gone. The save is not still being read. The game spawns each building's actor on demand, paced by a
+time budget, and after a load every visible building has to queue through it.
 
-What is actually happening is a hard cap in the game's own building spawner:
-
-```asm
-; UCrMassBuildingSpawnerSubsystem::SpawnActor
-mov  rax, cs:GFrameCounter
-cmp  [rcx+0F0h], rax          ; this->LastSpawnFrame
-jnz  short carry_on
-mov  al, 5                    ; ESpawnRequestStatus::RetryPending
-```
-
-**One building actor spawned per frame.** Not a time budget — a frame counter.
-
-Every building is a Mass entity whose visual actor is spawned on demand by
-`UCrMassBuildingRepresentationSubsystem`, which points its `ActorSpawnerSubsystem` at
-`UCrMassBuildingSpawnerSubsystem`. A pool hit returns before ever reaching `SpawnActor`, which is why walking
-around mid-session feels fine — but after a load the pool is empty and every visible building has to queue
-through that cap. At 60 fps that is 60 buildings a second; while the game is still hitching through a load it
-is closer to 30.
-
-It also costs more than it saves. `ProcessSpawnRequest` rewrites any status that is neither `Succeeded` nor
-`Failed` to `RetryPending` and leaves the handle in the queue, so once the frame's one spawn is used up the
-remaining time budget is spent re-scanning requests that cannot succeed — and `GetNextRequestToSpawn` is an
-O(N) walk of the whole handle array per pick.
+The game used to also allow only one building actor per frame. The game has since removed that cap, so there is
+nothing left to lift, and this plugin no longer touches it.
 
 ## What this plugin does
 
-**1. Removes the per-frame cap.** Two bytes: `75 07` (`jnz`) becomes `EB 07` (`jmp`), so the early
-`RetryPending` return is skipped. The engine's own wall-clock budget in
-`UMassActorSpawnerSubsystem::ProcessPendingSpawningRequest` is then the only throttle — which is the mechanism
-Mass was written around, and it still bounds the per-frame work.
+**1. Raises the spawn time slice.** `UMassSimulationSettings::DesiredActorSpawningTimeSlicePerTick` ships at
+0.0015 s (1.5 ms). The default here is 4 ms. The budget costs nothing while idle: the spawner breaks out
+immediately when its request queue is empty, so a raised slice is only spent when something is waiting to spawn.
 
-**2. Raises that budget.** `UMassSimulationSettings::DesiredActorSpawningTimeSlicePerTick` ships at 0.0015 s
-(1.5 ms). Removing the cap without touching this leaves you spawning whatever fits in 1.5 ms, so the two go
-together. The default here is 4 ms.
-
-The budget costs nothing while idle: `ProcessPendingSpawningRequest` breaks out immediately when the request
-queue is empty, so a raised slice is only ever spent when something is actually waiting to spawn.
-
-**3. Raises the rail/belt budget, which is a completely separate thing.** Spline-based buildings do not come
-through Mass actor spawning at all. They are paced by
+**2. Raises the rail and belt budget, which is a separate thing.** Spline-based buildings do not come through
+Mass actor spawning at all. They are paced by
 `UCrSplineBasedBuildingsSpawnerSubsystemSettings::TimeBudgetForSpawningSplineMeshComponentsPerFrame`, with its
-own per-frame budget, its own maximum, and what looks like a ramp between the two. That is why rails are the
-last thing to finish appearing after a load no matter what the Mass slice is set to. The plugin scales it by
-4x rather than setting a value, because the shipped numbers are only discovered at runtime — see below.
+own per-frame budget and its own maximum. That is why rails are the last thing to finish appearing after a load
+no matter what the Mass slice is set to. The plugin scales it by 4x rather than setting a value, because the
+shipped numbers are only discovered at runtime.
 
-All three changes are reverted on plugin shutdown or reload.
+Both changes are reverted on plugin shutdown or reload.
 
 ## Why the spawn-in still is not a neat spiral
 
@@ -65,12 +36,11 @@ Mass *does* order spawn requests by distance. `GetNextRequestToSpawn` picks the 
 `LODSignificance - (on screen ? 1.0 : 0.0)`, refreshed every tick for any request still queued.
 
 But that ordering is **per queue**, and there is more than one queue. Each representation subsystem owns its
-own spawner subsystem with its own request array, its own 1.5 ms budget and — for buildings — its own copy of
-the per-frame cap (`LastSpawnFrame` is an instance field):
+own spawner subsystem with its own request array and its own 1.5 ms budget:
 
 | Representation subsystem | Spawner it uses |
 |---|---|
-| `UCrMassBuildingRepresentationSubsystem` | `UCrMassBuildingSpawnerSubsystem` (has the cap) |
+| `UCrMassBuildingRepresentationSubsystem` | `UCrMassBuildingSpawnerSubsystem` |
 | `UCrMassFoundableRepresentationSubsystem` | base `UMassActorSpawnerSubsystem` |
 | `UCrLogisticsAgentRepresentationSubsystem` | `UCrMassActorSpawnerSubsystem` |
 | `UCrMassRepresentationSubsystem`, enemies, crowd | base / `UMassCrowdSpawnerSubsystem` |
@@ -91,12 +61,11 @@ the ordering.
 
 That is the whole file, on purpose. Installing BetterLoading *is* the decision — a plugin that has to be tuned
 before it does the thing it is named after has moved its own job onto the user. With `Enabled` on you get the
-cap removed and a 4 ms spawn budget, and there is nothing else to set.
+a 4 ms spawn budget and a 4x rail and belt budget, and there is nothing else to set.
 
-The slice and the cap patch used to be config entries with sliders. They were dropped because a value someone
-typed during one test and left in an ini is a permanent, invisible frame-time cost with nothing on screen to
-explain it — the same reason the loader refuses to persist per-plugin log levels. Both survive as
-**session-only** console overrides, which is where a debugging tool belongs: per-run, and visible in the thing
+The slice used to be a config entry with a slider. It was dropped because a value someone typed during one test
+and left in an ini is a permanent, invisible frame-time cost with nothing on screen to explain it — the same
+reason the loader refuses to persist per-plugin log levels. It survives as a **session-only** console override, which is where a debugging tool belongs: per-run, and visible in the thing
 that caused it.
 
 On client builds the config UI applies `Enabled` live, with no reload.
@@ -108,16 +77,13 @@ Nothing here is saved; every override is gone on reload or restart.
 
 ```
 betterloading                      # same as: betterloading status
-betterloading cap keep             # leave the game's one-per-frame cap in force
-betterloading cap remove           # take it out (what the plugin does by default)
 betterloading slice 8              # spawn time slice, in milliseconds
 betterloading slice default        # back to the plugin's 4 ms
 betterloading rails 8              # scale the rail/belt spline-mesh budget
 betterloading rails default        # back to the plugin's 4x
 ```
 
-`status` prints the resolved gate address, whether the patch is applied, the live vs. shipped spawn slice, the
-live vs. shipped rail/belt budget. A line reads "not available on this game build" when the loader has no row
+`status` prints the live vs. shipped spawn slice and the live vs. shipped rail/belt budget. A line reads "not available on this game build" when the loader has no row
 for that part (see *Game values* below).
 
 **The rail numbers are worth reading the first time you run this.** Nobody has seen the shipped values for
@@ -127,21 +93,9 @@ off. The `Start`/`End` ramp fields are left alone: reading them as a ramp is unv
 
 ## If it misbehaves
 
-`betterloading cap keep` restores stock behaviour instantly, without unloading anything. That is the first
-thing to try if something looks wrong, and it is the whole reason the override exists.
-
-The useful three-way comparison on your own save:
-
-| | Cap | Slice |
-|---|---|---|
-| Stock | `cap keep` | `slice default` |
-| Cap removal alone | `cap remove` | `slice 1.5` |
-| Shipping default | `cap remove` | `slice default` (4 ms) |
-
-If removing the cap turns the trickle into a *hitch* rather than making it fast, that is worth reporting: the
-likely culprit is `UCrBuildingStabilitySubsystem::AddPendingSpawner` being non-linear in the number of
-spawners, which would be the real reason the cap exists. Drop the slice rather than putting the cap back — the
-two together are a dial between "slow and smooth" and "fast and choppy".
+`betterloading slice default` and `betterloading rails default` put the plugin's own values back, and turning
+`Enabled` off restores the game's own values, without unloading anything. That is the first thing to try if
+something looks wrong.
 
 ### What the plugin deliberately does not touch
 
@@ -149,20 +103,6 @@ two together are a dial between "slow and smooth" and "fast and choppy".
 nor writes it: it only affects spawns that return `Failed`, which this spawner should not produce (it sets
 `SpawnCollisionHandlingOverride = AlwaysSpawn`), and `UMassRepresentationSubsystem::Initialize` caches it per
 world anyway, so writing it mid-session would do nothing until the next load.
-
-## Compatibility
-
-The AOB was verified to match **exactly once** in both shipping binaries, and the target function is
-byte-identical between them apart from RIP displacements:
-
-- `StarRuptureGameSteam-Win64-Shipping.exe` (client)
-- `StarRuptureServerEOS-Win64-Shipping.exe` (dedicated server)
-
-The scan runs in `OnPluginLoadHooks`. If the pattern finds nothing, the plugin stays loaded and only the cap
-removal is off, so the game's own one-per-frame cap stays in force rather than patching a byte it cannot
-identify. (The pattern currently matches none of the game builds checked, so on those builds the cap removal
-is off unless the loader's version object map has a row for the site.) The resolve also re-checks that the two bytes at the patch site really are `75 07` before
-recording the address.
 
 ## Game values
 
@@ -175,7 +115,6 @@ the part that needs it turns off and the plugin stays loaded.
 |---|---|---|
 | Spawn time slice | `UMassSimulationSettings::DesiredActorSpawningTimeSlicePerTick` | slice stays the game's |
 | Rail and belt budget | `UCrSplineBasedBuildingsSpawnerSubsystemSettings::TimeBudgetForSpawningSplineMeshComponentsPerFrame` and `::MaxTimeBudgetForSpawningSplineMeshComponents` | budget stays the game's |
-| Cap removal | the `SpawnActor (per-frame gate)` site | the game's one-per-frame cap stays |
 
 ## Requirements
 
@@ -214,7 +153,6 @@ Output lands at `build/<Configuration>/Plugins/BetterLoading.dll`.
 | Path | Role |
 |---|---|
 | [`src/plugin.cpp`](src/plugin.cpp) | `GetPluginInfo` / `OnPluginLoadHooks` / `PluginInit` / `PluginShutdown` |
-| [`src/spawn_gate.cpp`](src/spawn_gate.cpp) | The AOB and the two-byte patch, with the disassembly it is derived from |
 | [`src/spawn_budget.cpp`](src/spawn_budget.cpp) | `UMassSimulationSettings` CDO knobs |
 | [`src/spline_budget.cpp`](src/spline_budget.cpp) | `UCrSplineBasedBuildingsSpawnerSubsystemSettings` — the rail/belt budget |
 | [`src/loading_apply.cpp`](src/loading_apply.cpp) | Single place that turns config into applied state |

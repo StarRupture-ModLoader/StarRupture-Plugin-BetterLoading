@@ -15,17 +15,11 @@ static auto s_splinePerFrame = SR_FIELD(decltype(SDK::UCrSplineBasedBuildingsSpa
 static auto s_splineMax      = SR_FIELD(decltype(SDK::UCrSplineBasedBuildingsSpawnerSubsystemSettings::MaxTimeBudgetForSpawningSplineMeshComponents),
                                         UCrSplineBasedBuildingsSpawnerSubsystemSettings, MaxTimeBudgetForSpawningSplineMeshComponents, 0);
 
-// The site key is the hookName spawn_gate.cpp scans under, without the plugin
-// prefix the loader adds.
-const char* const kSpawnGateKey = "UCrMassBuildingSpawnerSubsystem::SpawnActor (per-frame gate)";
-
 static PluginMap::Feature s_spawnSliceFeature{ "spawn-slice", "Spawn time slice",
     { "UMassSimulationSettings::DesiredActorSpawningTimeSlicePerTick" }, {} };
 static PluginMap::Feature s_splineFeature{ "spline-budget", "Rail and belt budget",
     { "UCrSplineBasedBuildingsSpawnerSubsystemSettings::TimeBudgetForSpawningSplineMeshComponentsPerFrame",
       "UCrSplineBasedBuildingsSpawnerSubsystemSettings::MaxTimeBudgetForSpawningSplineMeshComponents" }, {} };
-static PluginMap::Feature s_gateFeature{ "spawn-gate", "Per-frame spawn cap removal",
-    { kSpawnGateKey }, {} };
 
 #if defined(PLUGIN_DEV_ROW_FALLBACK)
 // Dev builds only: values read from the game builds' own exes and PDBs
@@ -58,7 +52,7 @@ void ResolveLoadingFields(IPluginSelf* self, IPluginHookScanner* scanner)
         return;
 
     // Before the resolves, so a miss lands on the feature and not on the plugin.
-    PluginMap::DeclareFeatures(scanner, self, s_spawnSliceFeature, s_splineFeature, s_gateFeature);
+    PluginMap::DeclareFeatures(scanner, self, s_spawnSliceFeature, s_splineFeature);
 
 #if defined(PLUGIN_DEV_ROW_FALLBACK)
     PluginMap::ResolveField(scanner, self, s_spawnSlice,
@@ -72,7 +66,6 @@ void ResolveLoadingFields(IPluginSelf* self, IPluginHookScanner* scanner)
 #endif
 }
 
-bool SpawnGateAvailable()     { return s_gateFeature.On(); }
 bool SpawnSliceAvailable()    { return s_spawnSliceFeature.On(); }
 bool SplineBudgetAvailable()  { return s_splineFeature.On(); }
 

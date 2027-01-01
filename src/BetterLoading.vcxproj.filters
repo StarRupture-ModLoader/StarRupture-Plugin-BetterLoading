@@ -39,9 +39,6 @@
     <ClCompile Include="spawn_budget.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="spawn_gate.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
     <ClCompile Include="spline_budget.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -75,9 +72,6 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="spawn_budget.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="spawn_gate.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="spline_budget.h">

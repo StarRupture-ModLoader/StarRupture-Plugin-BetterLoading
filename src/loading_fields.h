@@ -14,10 +14,6 @@ struct IPluginHookScanner;
 // OnPluginLoadHooks.
 void ResolveLoadingFields(IPluginSelf* self, IPluginHookScanner* scanner);
 
-// The per-frame spawn gate patch. Its site is resolved in spawn_gate.cpp.
-extern const char* const kSpawnGateKey;
-bool SpawnGateAvailable();
-
 // Mass spawn time slice (UMassSimulationSettings).
 bool    SpawnSliceAvailable();
 double* SpawnSliceIn(void* settings); // null when the member did not resolve

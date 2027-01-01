@@ -172,7 +172,6 @@
     <ClInclude Include="loading_console.h" />
     <ClInclude Include="loading_fields.h" />
     <ClInclude Include="spawn_budget.h" />
-    <ClInclude Include="spawn_gate.h" />
     <ClInclude Include="spline_budget.h" />
   </ItemGroup>
   <ItemGroup>
@@ -187,7 +186,6 @@
     <ClCompile Include="loading_console.cpp" />
     <ClCompile Include="loading_fields.cpp" />
     <ClCompile Include="spawn_budget.cpp" />
-    <ClCompile Include="spawn_gate.cpp" />
     <ClCompile Include="spline_budget.cpp" />
   </ItemGroup>
   <ItemGroup>

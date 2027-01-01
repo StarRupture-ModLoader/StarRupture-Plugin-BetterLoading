@@ -2,7 +2,6 @@
 #include "loading_apply.h"
 #include "loading_config.h"
 #include "spawn_budget.h"
-#include "spawn_gate.h"
 #include "spline_budget.h"
 #include "plugin_helpers.h"
 #include "loading_fields.h"
@@ -33,25 +32,6 @@ static void PrintStatus(IPluginConsole* console, PluginConsoleSink sink)
     console->Printf(sink, PluginConsoleLineKind::Output,
                     "  enabled            : %s",
                     LoadingConfig::Config::IsEnabled() ? "yes" : "no");
-
-    const uintptr_t gate = GetSpawnGateAddress();
-    if (gate)
-    {
-        console->Printf(sink, PluginConsoleLineKind::Output,
-                        "  per-frame cap      : %s (gate at 0x%llX)",
-                        IsSpawnGatePatched() ? "removed" : "in force",
-                        static_cast<unsigned long long>(gate));
-    }
-    else if (!SpawnGateAvailable())
-    {
-        console->Write(sink, PluginConsoleLineKind::Output,
-                       "  per-frame cap      : not available on this game build (in force)");
-    }
-    else
-    {
-        console->Write(sink, PluginConsoleLineKind::Error,
-                       "  per-frame cap      : gate address unresolved");
-    }
 
     if (IsBudgetCaptured())
     {
@@ -97,7 +77,7 @@ static void PrintStatus(IPluginConsole* console, PluginConsoleSink sink)
                        "  rail/belt budget   : CrSplineBasedBuildingsSpawnerSubsystemSettings CDO not reachable");
     }
 
-    const bool overridden = (GetSliceOverrideMs() > 0.0f) || GetKeepGameCap()
+    const bool overridden = (GetSliceOverrideMs() > 0.0f)
                          || (GetRailMultiplierOverride() > 0.0f);
     if (overridden)
     {
@@ -150,29 +130,6 @@ static void HandleCommand(const char* const* argv, int argc, PluginConsoleSink s
         return;
     }
 
-    if (StrEqualI(argv[1], "cap"))
-    {
-        if (argc < 3 || (!StrEqualI(argv[2], "keep") && !StrEqualI(argv[2], "remove")))
-        {
-            console->Write(sink, PluginConsoleLineKind::Error,
-                           "usage: betterloading cap <keep|remove>");
-            console->Write(sink, PluginConsoleLineKind::Notice,
-                           "  keep   = leave the game's one-per-frame cap in force (stock behaviour)");
-            console->Write(sink, PluginConsoleLineKind::Notice,
-                           "  remove = take it out (what the plugin does by default)");
-            return;
-        }
-
-        SetKeepGameCap(StrEqualI(argv[2], "keep"));
-
-        console->Printf(sink, PluginConsoleLineKind::Output,
-                        "per-frame building spawn cap is now %s",
-                        IsSpawnGatePatched() ? "removed" : "in force");
-        console->Write(sink, PluginConsoleLineKind::Notice,
-                       "session only -- not saved to the ini");
-        return;
-    }
-
     if (StrEqualI(argv[1], "rails"))
     {
         if (argc < 3)
@@ -210,7 +167,7 @@ static void HandleCommand(const char* const* argv, int argc, PluginConsoleSink s
 
     console->Printf(sink, PluginConsoleLineKind::Error, "unknown subcommand '%s'", argv[1]);
     console->Write(sink, PluginConsoleLineKind::Notice,
-                   "betterloading [status] | slice <ms|default> | cap <keep|remove> | rails <mult|default>");
+                   "betterloading [status] | slice <ms|default> | rails <mult|default>");
 }
 
 void RegisterLoadingConsoleCommand(IPluginSelf* self)
@@ -221,11 +178,11 @@ void RegisterLoadingConsoleCommand(IPluginSelf* self)
     PluginConsoleCommandDesc desc = {};
     desc.name       = kCommandName;
     desc.aliases    = nullptr;
-    desc.usage      = "betterloading [status] | slice <ms|default> | cap <keep|remove> | rails <mult|default>";
+    desc.usage      = "betterloading [status] | slice <ms|default> | rails <mult|default>";
     desc.help       = "Inspect building spawn-in behaviour, and override it for this session.";
     desc.handler    = &HandleCommand;
     desc.userData   = nullptr;
-    // Touches the UMassSimulationSettings CDO and patches game code, so it has
+    // Touches the game settings CDOs, so it has
     // to run where the engine expects those to change.
     desc.gameThread = true;
 

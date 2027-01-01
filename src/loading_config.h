@@ -6,7 +6,7 @@ namespace LoadingConfig
 {
     // One key, deliberately.
     //
-    // The spawn time slice and the cap patch used to be config entries with
+    // The spawn time slice used to be a config entries with
     // sliders in the editor. They are not settings -- installing BetterLoading
     // *is* the decision, and a plugin that has to be tuned before it does the
     // thing it is named after has moved its own job onto the user. Worse, a
@@ -21,9 +21,8 @@ namespace LoadingConfig
     static const ConfigEntry CONFIG_ENTRIES[] = {
         {
             "General", "Enabled", ConfigValueType::Boolean, "true",
-            "Enable or disable BetterLoading. When on, the game's one-building-per-frame "
-            "spawn cap is removed and the Mass actor spawn budget is raised, with no "
-            "further setup.",
+            "Enable or disable BetterLoading. When on, the Mass actor spawn budget and "
+            "the rail and belt budget are raised, with no further setup.",
             0.0f, 1.0f
         }
     };

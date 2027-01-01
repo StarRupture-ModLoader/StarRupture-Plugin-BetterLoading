@@ -1,12 +1,10 @@
 #include "loading_apply.h"
 #include "loading_config.h"
 #include "spawn_budget.h"
-#include "spawn_gate.h"
 #include "spline_budget.h"
 #include "plugin_helpers.h"
 
 static float g_sliceOverrideMs = kNoSliceOverride;
-static bool  g_keepGameCap     = false;
 static float g_railOverride    = kNoRailOverride;
 
 void ApplyStateFromConfig()
@@ -23,18 +21,12 @@ void ApplyStateFromConfig()
         return;
     }
 
-    if (g_keepGameCap)
-        RestoreSpawnGatePatch();
-    else
-        ApplySpawnGatePatch();
-
     ApplySpawnSlice(static_cast<double>(GetEffectiveSliceMs()) / 1000.0);
     ApplySplineBudget(GetEffectiveRailMultiplier());
 }
 
 void RestoreOriginalState()
 {
-    RestoreSpawnGatePatch();
     RestoreBudgetDefaults();
     RestoreSplineBudgetDefaults();
 }
@@ -53,17 +45,6 @@ float GetSliceOverrideMs()
 float GetEffectiveSliceMs()
 {
     return (g_sliceOverrideMs > 0.0f) ? g_sliceOverrideMs : kDefaultSliceMs;
-}
-
-void SetKeepGameCap(bool keep)
-{
-    g_keepGameCap = keep;
-    ApplyStateFromConfig();
-}
-
-bool GetKeepGameCap()
-{
-    return g_keepGameCap;
 }
 
 void SetRailMultiplier(float multiplier)
