@@ -23,23 +23,20 @@ static PluginMap::Feature s_splineFeature{ "spline-budget", "Rail and belt budge
 
 #if defined(PLUGIN_DEV_ROW_FALLBACK)
 // Dev builds only: values read from the game builds' own exes and PDBs
-// (129402, 130045, 131596) and from the Game SDK dumps (127004), used only for
-// a build the loader has no row for. Taken out once the version map carries
-// the rows. 128786 has no measurement and so no entry.
+// (129402, 130045, 131596), used only for a build the loader has no row for.
+// Taken out once the version map carries the rows. Builds 127004 and 128786
+// have no client measurement and so no entry: the feature stays off there.
 static const PluginFieldCandidate kSpawnSliceRows[] = {
-    { 127004, 0x28, 8, 0, nullptr },
     { 129402, 0x28, 8, 0, nullptr },
     { 130045, 0x28, 8, 0, nullptr },
     { 131596, 0x28, 8, 0, nullptr },
 };
 static const PluginFieldCandidate kSplinePerFrameRows[] = {
-    { 127004, 0x38, 4, 0, nullptr },
     { 129402, 0x38, 4, 0, nullptr },
     { 130045, 0x38, 4, 0, nullptr },
     { 131596, 0x38, 4, 0, nullptr },
 };
 static const PluginFieldCandidate kSplineMaxRows[] = {
-    { 127004, 0x44, 4, 0, nullptr },
     { 129402, 0x44, 4, 0, nullptr },
     { 130045, 0x44, 4, 0, nullptr },
     { 131596, 0x44, 4, 0, nullptr },
